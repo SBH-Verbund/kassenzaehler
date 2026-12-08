@@ -2,7 +2,7 @@
 
 Zähl-App für eine Postfiliale: Kassenbeutel (Tageseinnahmen) gegen den Abschöpfungsbetrag laut Quittung zählen und am Ende ein PDF „Prüfung Poststelle für Einzahlung“ erzeugen. Läuft komplett im Browser, offline, ohne Server.
 
-- App (GitHub Pages, Branch `main`, Root): https://jari-lulz.github.io/kassenzaehler/
+- App (GitHub Pages, Branch `main`, Root): https://sbh-verbund.github.io/kassenzaehler/
 - Repository ist **öffentlich**.
 
 ## Zusammenarbeit
@@ -11,7 +11,7 @@ Zähl-App für eine Postfiliale: Kassenbeutel (Tageseinnahmen) gegen den Abschö
 - Genutzt wird überwiegend **am PC** (Edge/Firefox), teils am Handy (Fotos der Quittungen).
 - Fachliche Fragen (Belegarten, Begriffe) lieber nachfragen als raten; Fotos echter Quittungen kommen oft im Chat.
 - **Keine Fotos, Geldbeträge oder persönlichen Daten ins Repository.** Testfotos nur außerhalb des Repos ablegen.
-- Commits mit der GitHub-noreply-Adresse (`Jari-lulz@users.noreply.github.com`), nicht mit einer echten E-Mail.
+- Commits mit der GitHub-noreply-Adresse (`366010984+Rob-SBH@users.noreply.github.com`), nicht mit einer echten E-Mail.
 
 ## Aufbau
 

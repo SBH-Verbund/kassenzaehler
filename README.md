@@ -2,7 +2,7 @@
 
 Eine kleine Web-App zum Zählen von Kassenbeuteln (Abschöpfung laut Z-Bericht + Bargeld). Die App ist eine einzige HTML-Datei, läuft komplett offline im Browser und braucht keinen Server. Nur für das optionale Auslesen von Fotos liegt eine Texterkennung im Ordner `vendor/`.
 
-**App öffnen:** https://jari-lulz.github.io/kassenzaehler/
+**App öffnen:** https://sbh-verbund.github.io/kassenzaehler/
 
 ## Was die App macht
 
@@ -36,7 +36,7 @@ Eine kleine Web-App zum Zählen von Kassenbeuteln (Abschöpfung laut Z-Bericht +
 
 ### a) Als Web-App über den Link (PC und Handy)
 
-1. https://jari-lulz.github.io/kassenzaehler/ in **Edge** oder **Chrome** öffnen.
+1. https://sbh-verbund.github.io/kassenzaehler/ in **Edge** oder **Chrome** öffnen.
 2. **PC:** In der Adressleiste auf das Symbol „App installieren“ klicken (oder Menü ⋯ → „Apps“ → „Diese Website als App installieren“).
    **Android:** Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
    **iPhone (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“.
