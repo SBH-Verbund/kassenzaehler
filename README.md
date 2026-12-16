@@ -8,6 +8,8 @@ Eine kleine Web-App zum Zählen von Kassenbeuteln (Abschöpfung laut Z-Bericht +
 
 - Kopf mit Datum, „Gezählt von“ und Kuvert/Bemerkung; Filiale und Adresse sind fest eingestellt (oben im Skript von `index.html`: `FILIALE`, `ADRESSE`)
 - Beliebig viele Beutel; je Beutel eine Tageseinnahme mit Kassendatum, Z-Bericht-Nr. (oder Beleg-Nr. des Entnahmebelegs) und genau einem Abschöpfungsbetrag (das Soll)
+- Beutel korrigieren: Jeder zugeklappte Beutel hat einen Knopf „Bearbeiten“; nach der Korrektur „Bearbeitung abschließen“ – der Beutel klappt zu, ohne dass ein neuer aufgeht
+- Reihenfolge: Die Beutel werden nach dem Kassendatum sortiert, sobald einer fertig ist – genauso stehen sie im PDF (Beutel ohne Datum und Nachzahlungen am Ende)
 - Optional: Foto der Quittung (Z-Bericht oder Entnahmebeleg) – die App liest Datum, Nummer und Betrag selbst aus
 - Differenzen ausgleichen: Fehlt in einem Beutel Geld, zählt man einfach weiter und trägt am Ende ein, was z. B. aus einer anderen Kasse ausgeglichen wurde
 - Automatische Verrechnung: Fehlt in einem Beutel ein Betrag und ist derselbe Betrag in einem anderen Beutel (z. B. am nächsten Tag) zu viel, erkennt die App das und vermerkt beide als „verrechnet“
@@ -65,4 +67,4 @@ Eine kleine Web-App zum Zählen von Kassenbeuteln (Abschöpfung laut Z-Bericht +
 | `vendor/tesseract/` | Texterkennung für Fotos ([Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1, Apache-2.0, mit deutschen Sprachdaten); wird nur beim ersten Foto geladen |
 | `windows-paket/` | App ohne Service Worker, Installationsskript und Anleitung für Windows |
 
-Wenn `index.html` geändert wird, in `sw.js` die Versionsnummer (`kassenzaehler-v9`) erhöhen, damit installierte Apps die neue Fassung sicher laden.
+Wenn `index.html` geändert wird, in `sw.js` die Versionsnummer (`kassenzaehler-v10`) erhöhen, damit installierte Apps die neue Fassung sicher laden.

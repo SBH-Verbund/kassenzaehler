@@ -54,6 +54,7 @@ button.del{color:var(--bad);background:none;border-color:transparent}
 .bag:has(.body)>header{background:var(--accbg)}
 .bag>header .t{flex:1;font-weight:600}
 .bag>header .s{color:var(--mute);font-size:13.5px;white-space:nowrap}
+.bag>header .ed{min-height:30px;padding:3px 10px;font-size:13px}
 .pill{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap;background:var(--card);color:var(--mute);border:1px solid var(--line)}
 .pill.ok{background:var(--okbg);color:var(--ok);border-color:transparent}.pill.bad{background:var(--badbg);color:var(--bad);border-color:transparent}
 .body{padding:4px 14px 14px;border-top:1px solid var(--line)}
@@ -216,6 +217,9 @@ function zeitraum(){const d=S.bags.filter(b=>!b.nach).map(b=>b.kdate).filter(Boo
   return d.length?(d[0]===d[d.length-1]?fmtDate(d[0]):fmtDate(d[0])+' bis '+fmtDate(d[d.length-1])):fmtDate(S.meta.date||today());}
 function fmtDate(d){return d?d.split('-').reverse().join('.'):'';}
 function bagTitle(b){if(b.nach)return'Nachzahlung Fehlbetrag'+(b.kdate?' vom '+fmtDate(b.kdate):' aus Vorwoche');const d=fmtDate(b.kdate),z=b.zb?'Z-Bericht '+b.zb:b.beleg?'Beleg '+b.beleg:'';return d&&z?d+' · '+z:d&&b.none?d+' · keine Einnahme':(d||z||b.label||'Beutel');}
+/* Beutel nach Kassendatum ordnen (ohne Datum ans Ende, Nachzahlungen ganz ans Ende) */
+function sortBags(){const k=b=>(b.nach?'1':'0')+(b.kdate||'9999-99-99');const n=b=>parseInt(b.zb||b.beleg,10)||0;
+  S.bags.sort((a,b)=>k(a)<k(b)?-1:k(a)>k(b)?1:n(a)-n(b));}
 
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null}
@@ -225,6 +229,7 @@ if(!S||!Array.isArray(S.bags)){S={meta:{date:today(),name:'',note:''},bags:[newB
 for(const b of S.bags){if(b.amount===undefined){const v=(b.receipts||[]).map(parseAmt).filter(x=>x!==null&&!isNaN(x));
   b.amount=v.length?eur(v.reduce((a,x)=>a+Math.abs(x),0)).replace(/[ €.]/g,''):'';b.kdate=b.kdate||'';b.zb=b.zb||'';}delete b.receipts;}
 delete S.meta.fil;delete S.meta.adr;for(const b of S.bags){b.beleg=b.beleg||'';b.aus=b.aus||'';b.ausNote=b.ausNote||'';b.none=!!b.none;b.nach=!!b.nach;b.nachNote=b.nachNote||'';b.vouchers=Array.isArray(b.vouchers)?b.vouchers:[];}
+sortBags();
 function hm(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function save(){S.savedAt=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){ok=false}
   const el=document.getElementById('saved-at');if(el)el.textContent=ok?'gespeichert '+hm(S.savedAt)+' Uhr':'Speichern nicht möglich!';return ok;}
@@ -266,7 +271,7 @@ function render(){
   $('m-fixed').textContent=FILIALE+' · '+ADRESSE;
   $('bags').innerHTML=S.bags.length?S.bags.map(b=>{const c=bagCalc(b),open=S.open===b.id;
     return`<section class="bag" data-bag="${b.id}"><header data-toggle="${b.id}" aria-expanded="${open}">
-      <span class="t">${esc(bagTitle(b))}</span><span class="s num" data-hs>${b.none?'':eur(c.ist)}</span><span data-hp>${pill(c)}</span></header>
+      <span class="t">${esc(bagTitle(b))}</span><span class="s num" data-hs>${b.none?'':eur(c.ist)}</span><span data-hp>${pill(c)}</span>${open?'':`<button type="button" class="ed" data-toggle="${b.id}" aria-label="${esc(bagTitle(b))} bearbeiten">Bearbeiten</button>`}</header>
       ${open?`<div class="body"><div class="bgrid"><div class="col-q">
         ${b.nach?`<div class="note" style="margin-top:10px">Geld, das in einer früheren Woche gefehlt hat und jetzt nachgereicht wird. Es kommt mit in diese Einzahlung: unten mitzählen.</div>`:CAN_OCR?`<div class="ocrrow"><button type="button" class="cam" data-photo="cam">${ICAM}Foto aufnehmen</button><button type="button" data-photo="up">${IUP}Foto hochladen</button>
           <span class="hint">optional: Z-Bericht oder Entnahmebeleg – liest Datum, Nummer und Betrag aus</span>
@@ -299,7 +304,7 @@ function render(){
         ${COINS.map(d=>rowHtml(b,d)).join('')}</div>
         `}<div class="col-f">${b.none?'':`<div class="foot"><div>Soll<b class="num" data-f1>${eur(c.soll)}</b></div><div>Gezählt<b class="num" data-f2>${eur(c.ist)}</b></div><div>Differenz<b class="num" data-f3>${signed(c.raw)}</b></div></div>
         <div class="hint" data-fa style="margin-top:6px"></div>`}
-        <div class="acts"><button type="button" class="pri" data-done>Fertig, nächster Beutel</button><button type="button" data-savenow>Zwischenspeichern</button><button type="button" class="del" data-delbag>Beutel löschen</button></div>
+        <div class="acts"><button type="button" class="pri" data-done>Fertig, nächster Beutel</button><button type="button" data-close>Bearbeitung abschließen</button><button type="button" data-savenow>Zwischenspeichern</button><button type="button" class="del" data-delbag>Beutel löschen</button></div>
         </div>
       </div></div>`:''}</section>`;}).join(''):'<p class="empty">Noch kein Beutel. Leg los mit „Beutel hinzufügen“.</p>';
   update();}
@@ -345,6 +350,7 @@ $('aus-list').addEventListener('input',e=>{const t=e.target,r=t.closest('[data-a
   ausIds=ausBags().map(x=>x.id).join();update();});
 $('aus-list').addEventListener('click',e=>{const t=e.target.closest('[data-ausfill]');if(!t)return;const r=t.closest('[data-ab]');const b=S.bags.find(x=>x.id===r.dataset.ab);if(!b)return;
   const c=bagCalc(b);b.aus=eur(-c.raw).replace(/[ €.]/g,'').replace('−','-');r.querySelector('[data-aus]').value=b.aus;update();});
+function scrollBag(id){const el=document.querySelector(`[data-bag="${id}"]`);if(el)el.scrollIntoView({block:'nearest'});}
 function bagOf(el){const s=el.closest('[data-bag]');return s&&S.bags.find(b=>b.id===s.dataset.bag);}
 function setCount(b,d,v){v=Math.max(0,Math.floor(+v||0));if(v)b.counts[d]=v;else delete b.counts[d];}
 
@@ -361,14 +367,16 @@ $('bags').addEventListener('input',e=>{const t=e.target,b=bagOf(t);if(!b)return;
   else return;
   update();});
 $('bags').addEventListener('click',e=>{const t=e.target.closest('button,header');if(!t)return;const b=bagOf(t);if(!b)return;
-  if(t.dataset.toggle){S.open=S.open===b.id?null:b.id;render();return}
+  if(t.dataset.toggle){S.open=S.open===b.id?null:b.id;sortBags();render();if(S.open)scrollBag(b.id);return}
+  if(t.hasAttribute('data-close')){S.open=null;sortBags();render();scrollBag(b.id);return}
   if(t.dataset.step){const d=t.dataset.d;setCount(b,d,(+b.counts[d]||0)+(+t.dataset.step));
     const inp=t.parentNode.querySelector('input');inp.value=b.counts[d]||'';update();return}
   if(t.hasAttribute('data-savenow')){saveNow();return}
   if(t.hasAttribute('data-vadd')){b.vouchers.push({amt:'',txt:''});render();const r=document.querySelectorAll(`[data-bag="${b.id}"] [data-vamt]`);r[r.length-1].focus();return}
   if(t.dataset.vdel!==undefined){b.vouchers.splice(+t.dataset.vdel,1);render();return}
   if(t.hasAttribute('data-photo')){t.closest('.body').querySelector(t.dataset.photo==='cam'?'[data-cam]':'[data-up]').click();return}
-  if(t.hasAttribute('data-done')){const i=S.bags.indexOf(b);if(i===S.bags.length-1){const nb=newBag(S.bags.length+1);S.bags.push(nb);S.open=nb.id;}else S.open=S.bags[i+1].id;
+  if(t.hasAttribute('data-done')){sortBags();const nx=S.bags.find(x=>x!==b&&bagCalc(x).status==='open');
+    if(nx)S.open=nx.id;else{const nb=newBag(S.bags.length+1);S.bags.push(nb);S.open=nb.id;}
     render();const el=document.querySelector(`[data-bag="${S.open}"]`);if(el){el.scrollIntoView({block:'start'});const r=el.querySelector('[data-kdate]');r&&r.focus({preventScroll:true});}return}
   if(t.hasAttribute('data-delbag')){ask(`„${bagTitle(b)}“ wirklich löschen?`,()=>{S.bags=S.bags.filter(x=>x!==b);S.open=null;render();});}});
 function saveNow(){if(save())toast('Zwischenstand gespeichert ('+hm(S.savedAt)+' Uhr). Du kannst die App schließen – beim nächsten Öffnen geht es genau hier weiter.',7000);
@@ -480,7 +488,7 @@ $('pdf').addEventListener('click',async()=>{
   const probs=[miss?`Bei ${miss} ${miss===1?'Beutel fehlen':'Beuteln fehlen'} Kassendatum, Nummer oder Abschöpfungsbetrag.`:'',
     open?`Bei ${open} ${open===1?'Beutel ist':'Beuteln ist'} noch eine Differenz offen.`:''].filter(Boolean);
   if(probs.length&&!await new Promise(res=>ask(probs.join(' ')+' Trotzdem speichern?',()=>res(true),()=>res(false))))return;
-  const bytes=makePdf();const fname=(TITEL+' '+zeitraum()).replace(/ü/g,'ue').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ß/g,'ss')+'.pdf';
+  sortBags();render();const bytes=makePdf();const fname=(TITEL+' '+zeitraum()).replace(/ü/g,'ue').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ß/g,'ss')+'.pdf';
   const file=new File([bytes],fname,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){
     try{await navigator.share({files:[file],title:TITEL});msg('PDF erstellt und geteilt.');offerClear();return}catch(e){if(e&&e.name==='AbortError'){msg('Teilen abgebrochen.','bad');return}}}
