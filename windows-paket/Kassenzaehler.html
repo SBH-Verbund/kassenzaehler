@@ -94,7 +94,7 @@ input.err{border-color:var(--bad);background:var(--badbg)}
 .ausrow .h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.ausrow .h .t{flex:1;font-weight:600}
 .cols2{display:grid;gap:12px}
 .cols2>.box{margin:0}
-#add-bag{margin-top:2px}
+#add-bag,#add-nach{margin-top:2px}
 .top>div{flex:1}
 .saved{font-size:12.5px;color:var(--mute);white-space:nowrap;text-align:right}
 .chk{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:7px 10px;border:1px dashed var(--line);border-radius:8px;font-size:14px;color:var(--ink);cursor:pointer;font-weight:500}
@@ -156,6 +156,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input::-webkit
   <h2>Beutel</h2>
   <div id="bags"></div>
   <button id="add-bag">+ Weiteren Beutel hinzufügen</button>
+  <button id="add-nach" class="ghost">+ Fehlbetrag aus Vorwoche nachreichen</button>
 
   <h2>Abschluss</h2>
   <div class="cols2">
@@ -208,13 +209,13 @@ function parseAmt(s){s=String(s||'').replace(/[\s€]/g,'');if(!s)return null;
   if(!/^-?\d*\.?\d*$/.test(s)||s==='.'||s==='-')return NaN;const v=Math.round(parseFloat(s)*100);return isNaN(v)?NaN:v;}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 let uid=Date.now();
-function newBag(n){return{id:'b'+(uid++),label:'Beutel '+n,kdate:'',zb:'',beleg:'',amount:'',aus:'',ausNote:'',none:false,vouchers:[],counts:{}};}
-function bagKey(b){return b.kdate&&(b.zb||b.beleg)?b.kdate+'|'+b.zb+'|'+b.beleg:'';}
+function newBag(n){return{id:'b'+(uid++),label:'Beutel '+n,kdate:'',zb:'',beleg:'',amount:'',aus:'',ausNote:'',none:false,nach:false,nachNote:'',vouchers:[],counts:{}};}
+function bagKey(b){return !b.nach&&b.kdate&&(b.zb||b.beleg)?b.kdate+'|'+b.zb+'|'+b.beleg:'';}
 const TITEL='Prüfung Poststelle für Einzahlung';
-function zeitraum(){const d=S.bags.map(b=>b.kdate).filter(Boolean).sort();
+function zeitraum(){const d=S.bags.filter(b=>!b.nach).map(b=>b.kdate).filter(Boolean).sort();
   return d.length?(d[0]===d[d.length-1]?fmtDate(d[0]):fmtDate(d[0])+' bis '+fmtDate(d[d.length-1])):fmtDate(S.meta.date||today());}
 function fmtDate(d){return d?d.split('-').reverse().join('.'):'';}
-function bagTitle(b){const d=fmtDate(b.kdate),z=b.zb?'Z-Bericht '+b.zb:b.beleg?'Beleg '+b.beleg:'';return d&&z?d+' · '+z:d&&b.none?d+' · keine Einnahme':(d||z||b.label||'Beutel');}
+function bagTitle(b){if(b.nach)return'Nachzahlung Fehlbetrag'+(b.kdate?' vom '+fmtDate(b.kdate):' aus Vorwoche');const d=fmtDate(b.kdate),z=b.zb?'Z-Bericht '+b.zb:b.beleg?'Beleg '+b.beleg:'';return d&&z?d+' · '+z:d&&b.none?d+' · keine Einnahme':(d||z||b.label||'Beutel');}
 
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null}
@@ -223,7 +224,7 @@ if(!S||!Array.isArray(S.bags)){S={meta:{date:today(),name:'',note:''},bags:[newB
 /* ältere Speicherstände (mehrere Quittungen je Beutel) übernehmen */
 for(const b of S.bags){if(b.amount===undefined){const v=(b.receipts||[]).map(parseAmt).filter(x=>x!==null&&!isNaN(x));
   b.amount=v.length?eur(v.reduce((a,x)=>a+Math.abs(x),0)).replace(/[ €.]/g,''):'';b.kdate=b.kdate||'';b.zb=b.zb||'';}delete b.receipts;}
-delete S.meta.fil;delete S.meta.adr;for(const b of S.bags){b.beleg=b.beleg||'';b.aus=b.aus||'';b.ausNote=b.ausNote||'';b.none=!!b.none;b.vouchers=Array.isArray(b.vouchers)?b.vouchers:[];}
+delete S.meta.fil;delete S.meta.adr;for(const b of S.bags){b.beleg=b.beleg||'';b.aus=b.aus||'';b.ausNote=b.ausNote||'';b.none=!!b.none;b.nach=!!b.nach;b.nachNote=b.nachNote||'';b.vouchers=Array.isArray(b.vouchers)?b.vouchers:[];}
 function hm(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function save(){S.savedAt=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){ok=false}
   const el=document.getElementById('saved-at');if(el)el.textContent=ok?'gespeichert '+hm(S.savedAt)+' Uhr':'Speichern nicht möglich!';return ok;}
@@ -248,8 +249,8 @@ function matchMap(){const cs=S.bags.map(b=>[b,calc0(b)]);const key=cs.map(([b,c]
     for(let j=i+1;j<open.length;j++){const [bj,cj]=open[j];if(!mMap[bj.id]&&cj.diff===-ci.diff){mMap[bi.id]=bj.id;mMap[bj.id]=bi.id;break}}}
   return mMap;}
 function bagCalc(b){const c=calc0(b);if(c.status==='diff'){const m=matchMap()[b.id];if(m){c.status='verr';c.partner=S.bags.find(x=>x.id===m);}}return c;}
-function totals(){const t={soll:0,ist:0,bel:0,aus:0,notes:0,coins:0,counts:{}};for(const d of ALL)t.counts[d]=0;
-  for(const b of S.bags){if(b.none)continue;const c=bagCalc(b);t.soll+=c.soll;t.ist+=c.ist;t.bel+=c.bel;t.aus+=c.aus;t.notes+=c.notes;t.coins+=c.coins;for(const d of ALL)t.counts[d]+=(+b.counts[d]||0);}
+function totals(){const t={soll:0,nach:0,ist:0,bel:0,aus:0,notes:0,coins:0,counts:{}};for(const d of ALL)t.counts[d]=0;
+  for(const b of S.bags){if(b.none)continue;const c=bagCalc(b);t.soll+=c.soll;if(b.nach)t.nach+=c.soll;t.ist+=c.ist;t.bel+=c.bel;t.aus+=c.aus;t.notes+=c.notes;t.coins+=c.coins;for(const d of ALL)t.counts[d]+=(+b.counts[d]||0);}
   t.diff=t.ist+t.aus-t.soll;return t;}
 function pill(c){if(c.status==='open')return'<span class="pill">offen</span>';if(c.status==='err')return'<span class="pill bad">Eingabe prüfen</span>';
   if(c.status==='ok')return'<span class="pill ok">stimmt</span>';if(c.status==='ausg')return'<span class="pill ok">ausgeglichen</span>';if(c.status==='verr')return'<span class="pill ok">verrechnet</span>';if(c.status==='none')return'<span class="pill ok">keine Einnahme</span>';return'<span class="pill bad">'+esc(signed(c.diff))+'</span>';}
@@ -267,11 +268,16 @@ function render(){
     return`<section class="bag" data-bag="${b.id}"><header data-toggle="${b.id}" aria-expanded="${open}">
       <span class="t">${esc(bagTitle(b))}</span><span class="s num" data-hs>${b.none?'':eur(c.ist)}</span><span data-hp>${pill(c)}</span></header>
       ${open?`<div class="body"><div class="bgrid"><div class="col-q">
-        ${CAN_OCR?`<div class="ocrrow"><button type="button" class="cam" data-photo="cam">${ICAM}Foto aufnehmen</button><button type="button" data-photo="up">${IUP}Foto hochladen</button>
+        ${b.nach?`<div class="note" style="margin-top:10px">Geld, das in einer früheren Woche gefehlt hat und jetzt nachgereicht wird. Es kommt mit in diese Einzahlung: unten mitzählen.</div>`:CAN_OCR?`<div class="ocrrow"><button type="button" class="cam" data-photo="cam">${ICAM}Foto aufnehmen</button><button type="button" data-photo="up">${IUP}Foto hochladen</button>
           <span class="hint">optional: Z-Bericht oder Entnahmebeleg – liest Datum, Nummer und Betrag aus</span>
           <input type="file" accept="image/*" capture="environment" data-file data-cam hidden><input type="file" accept="image/*" data-file data-up hidden></div>`
           :`<div class="hint" style="margin-top:10px">Foto-Erfassung gibt es nur in der Web-App (über den Link geöffnet), nicht beim Öffnen als Datei.</div>`}
         ${ocrNote[b.id]?`<div class="note ${ocrNote[b.id].k}" role="status">${esc(ocrNote[b.id].t)}</div>`:''}
+        ${b.nach?`<div class="two"><div><label for="kd-${b.id}">Kassendatum des Fehlbetrags</label><input id="kd-${b.id}" type="date" data-kdate value="${esc(b.kdate)}"></div>
+          <div><label for="nn-${b.id}">Bemerkung</label><input id="nn-${b.id}" type="text" data-nachn value="${esc(b.nachNote)}" placeholder="z. B. Fehlbetrag nachgereicht"></div></div>
+        <label style="margin-top:12px" for="am-${b.id}">Nachgereichter Betrag (Fehlbetrag)</label>
+        <input id="am-${b.id}" class="n${Number.isNaN(parseAmt(b.amount))?' err':''}" inputmode="decimal" data-amt value="${esc(b.amount)}" placeholder="z. B. 4,44">
+        <div class="hint" style="margin-top:4px">Zählt zum Soll dieser Einzahlung. Das Geld rechts bei Scheinen und Münzen eintragen.</div>`:`
         <div class="two three"><div><label for="kd-${b.id}">Kassendatum</label><input id="kd-${b.id}" type="date" data-kdate value="${esc(b.kdate)}"></div>
           <div><label for="zb-${b.id}">Z-Bericht-Nr.</label><input id="zb-${b.id}" type="text" inputmode="numeric" data-zb value="${esc(b.zb)}" placeholder="z. B. 80"></div>
           <div><label for="bn-${b.id}">Beleg-Nr.</label><input id="bn-${b.id}" type="text" inputmode="numeric" data-beleg value="${esc(b.beleg)}" placeholder="falls kein Z-Bericht"></div></div>
@@ -284,7 +290,7 @@ function render(){
         ${b.vouchers.map((v,i)=>`<div class="rec" style="margin:8px 0 0"><input class="n${Number.isNaN(parseAmt(v.amt))?' err':''}" style="flex:0 0 110px" inputmode="decimal" data-vamt="${i}" value="${esc(v.amt)}" placeholder="Betrag" aria-label="Betrag Beleg ${i+1}">
           <input data-vtxt="${i}" value="${esc(v.txt)}" placeholder="z. B. Porto Bar-Vorauskasse" aria-label="Bezeichnung Beleg ${i+1}"><button type="button" class="del" data-vdel="${i}" aria-label="Beleg entfernen">✕</button></div>`).join('')}
         <button type="button" class="ghost" style="margin-top:8px" data-vadd>+ Beleg hinzufügen</button>
-        <div class="hint" style="margin-top:4px">Z. B. Bar-Vorauskasse-Zettel: zählen wie Bargeld, erscheinen aber nicht in der Stückelung.</div>`}
+        <div class="hint" style="margin-top:4px">Z. B. Bar-Vorauskasse-Zettel: zählen wie Bargeld, erscheinen aber nicht in der Stückelung.</div>`}`}
         <div class="warn" data-dup hidden>Diese Quittung (gleiches Datum und gleiche Nummer) ist schon bei einem anderen Beutel eingetragen.</div>
         </div>
         ${b.none?'':`<div class="col-n"><div class="grp"><span>Scheine</span><span class="num" data-fn>${eur(c.notes)}</span></div>
@@ -350,6 +356,7 @@ $('bags').addEventListener('input',e=>{const t=e.target,b=bagOf(t);if(!b)return;
   else if(t.dataset.vamt!==undefined){b.vouchers[+t.dataset.vamt].amt=t.value;t.classList.toggle('err',Number.isNaN(parseAmt(t.value)));}
   else if(t.dataset.vtxt!==undefined){b.vouchers[+t.dataset.vtxt].txt=t.value;}
   else if(t.hasAttribute('data-none')){b.none=t.checked;render();return}
+  else if(t.hasAttribute('data-nachn')){b.nachNote=t.value;}
   else if(t.hasAttribute('data-beleg')){b.beleg=t.value.trim();t.closest('.bag').querySelector('.t').textContent=bagTitle(b);}
   else return;
   update();});
@@ -368,6 +375,8 @@ function saveNow(){if(save())toast('Zwischenstand gespeichert ('+hm(S.savedAt)+'
   else toast('Speichern nicht möglich – der Browser erlaubt keinen Speicher (z. B. privates Fenster).',8000);}
 $('save-now').addEventListener('click',saveNow);
 $('add-bag').addEventListener('click',()=>{const nb=newBag(S.bags.length+1);S.bags.push(nb);S.open=nb.id;render();
+  const el=document.querySelector(`[data-bag="${nb.id}"]`);el.scrollIntoView({block:'start'});el.querySelector('[data-kdate]').focus({preventScroll:true});});
+$('add-nach').addEventListener('click',()=>{const nb=newBag(S.bags.length+1);nb.nach=true;S.bags.push(nb);S.open=nb.id;render();
   const el=document.querySelector(`[data-bag="${nb.id}"]`);el.scrollIntoView({block:'start'});el.querySelector('[data-kdate]').focus({preventScroll:true});});
 for(const k of['date','name','note'])$('m-'+k).addEventListener('input',e=>{S.meta[k]=e.target.value;save();});
 
@@ -404,12 +413,13 @@ function makePdf(){
   T(50,y,'Gezählt von: '+(S.meta.name||''),10);y-=14;
   T(50,y,'Filiale: '+FILIALE+'   '+ADRESSE,10);y-=14;
   if(S.meta.note){T(50,y,'Kuvert / Bemerkung: '+S.meta.note,10);y-=14;}
-  const nNone=S.bags.filter(b=>b.none).length;
-  T(50,y,'Anzahl Beutel: '+(S.bags.length-nNone)+(nNone?'     Tage ohne Einnahme: '+nNone:''),10);y-=10;L(50,y,545,1);y-=24;
+  const nNone=S.bags.filter(b=>b.none).length,nNach=S.bags.filter(b=>b.nach).length;
+  T(50,y,'Anzahl Beutel: '+(S.bags.length-nNone-nNach)+(nNone?'     Tage ohne Einnahme: '+nNone:'')+(nNach?'     Nachzahlung Fehlbetrag: '+nNach:''),10);y-=10;L(50,y,545,1);y-=24;
 
   T(50,y,'Ergebnis',13,true);y-=18;
-  for(const [a,v,b] of [['Summe Abschöpfungen (Soll)',eur(t.soll)],...(t.bel?[['Gezählt Bargeld',eur(t.ist-t.bel)],['Belege statt Bargeld',eur(t.bel)]]:[]),['Gezählt gesamt',eur(t.ist)],...(t.aus?[['Ausgleiche (nachträglich)',signed(t.aus)]]:[]),['Differenz',signed(t.diff),true]]){T(50,y,a,11,b);R(545,y,v,11,b);y-=15;}
-  T(50,y,t.diff===0?'Gezählter Betrag stimmt mit den Abschöpfungen überein.':'Achtung: Gezählter Betrag weicht von den Abschöpfungen ab.',10,true);y-=26;
+  for(const [a,v,b] of [...(t.nach?[['Summe Abschöpfungen',eur(t.soll-t.nach)],['Nachzahlung Fehlbetrag aus Vorwoche',eur(t.nach)],['Soll gesamt',eur(t.soll)]]:[['Summe Abschöpfungen (Soll)',eur(t.soll)]]),...(t.bel?[['Gezählt Bargeld',eur(t.ist-t.bel)],['Belege statt Bargeld',eur(t.bel)]]:[]),['Gezählt gesamt',eur(t.ist)],...(t.aus?[['Ausgleiche (nachträglich)',signed(t.aus)]]:[]),['Differenz',signed(t.diff),true]]){T(50,y,a,11,b);R(545,y,v,11,b);y-=15;}
+  const wem=t.nach?'dem Soll (Abschöpfungen und Nachzahlung)':'den Abschöpfungen';
+  T(50,y,t.diff===0?'Gezählter Betrag stimmt mit '+wem+' überein.':'Achtung: Gezählter Betrag weicht von '+wem+' ab.',10,true);y-=26;
 
   const table=(title,list,sum)=>{need(40+list.length*14);T(50,y,title,13,true);y-=6;L(50,y,545);y-=13;
     T(50,y,'Sorte',9,true);R(330,y,'Stück',9,true);R(545,y,'Betrag',9,true);y-=4;L(50,y,545);y-=13;
@@ -424,7 +434,7 @@ function makePdf(){
   S.bags.forEach((b,i)=>{const c=bagCalc(b);
     if(b.none){need(34);T(50,y,(i+1)+'. '+bagTitle(b),11,true);R(545,y,'keine Einnahme',10,true);y-=14;
       T(62,y,'Kassendatum: '+(fmtDate(b.kdate)||'–')+(b.zb?'   Z-Bericht: '+b.zb:'')+(b.beleg?'   Beleg: '+b.beleg:'')+'   Tagesabschluss ohne Einnahme – nichts zu zählen',9.5);y-=20;return}
-    const recLine='Kassendatum: '+(fmtDate(b.kdate)||'–')+'   Z-Bericht: '+(b.zb||'–')+(b.beleg?'   Beleg: '+b.beleg:'')+'   Abschöpfung laut Quittung: '+(c.status==='open'||parseAmt(b.amount)===null?'nicht eingetragen':eur(c.soll));
+    const recLine=b.nach?'Fehlbetrag vom '+(fmtDate(b.kdate)||'–')+' nachgereicht: '+(parseAmt(b.amount)===null?'nicht eingetragen':eur(c.soll))+(b.nachNote?' – '+b.nachNote:''):'Kassendatum: '+(fmtDate(b.kdate)||'–')+'   Z-Bericht: '+(b.zb||'–')+(b.beleg?'   Beleg: '+b.beleg:'')+'   Abschöpfung laut Quittung: '+(c.status==='open'||parseAmt(b.amount)===null?'nicht eingetragen':eur(c.soll));
     const st=ALL.filter(d=>+b.counts[d]).map(d=>b.counts[d]+' × '+dname(d)).join(', ')||'nichts gezählt';
     const l1=wrap(recLine,495,9.5),l2=wrap('Stückelung: '+st,495,9.5);
     const lv=(b.vouchers||[]).filter(v=>{const x=parseAmt(v.amt);return x!==null&&!Number.isNaN(x)}).flatMap(v=>wrap('Beleg statt Bargeld: '+eur(Math.abs(parseAmt(v.amt)))+(v.txt?' – '+v.txt:''),495,9.5));
@@ -465,7 +475,7 @@ function makePdf(){
 $('pdf').addEventListener('click',async()=>{
   if(!S.meta.name.trim()){msg('Bitte trag oben bei „Gezählt von“ deinen Namen ein.','bad');$('m-name').focus();return}
   if(S.bags.some(b=>bagCalc(b).bad)){msg('Mindestens ein Abschöpfungsbetrag ist ungültig (rot markiert). Bitte prüfen.','bad');return}
-  const miss=S.bags.filter(b=>!b.kdate||(!b.none&&(!(b.zb||b.beleg)||parseAmt(b.amount)===null))).length;
+  const miss=S.bags.filter(b=>!b.kdate||(!b.none&&((!b.nach&&!(b.zb||b.beleg))||parseAmt(b.amount)===null))).length;
   const open=S.bags.filter(b=>bagCalc(b).status==='diff').length;
   const probs=[miss?`Bei ${miss} ${miss===1?'Beutel fehlen':'Beuteln fehlen'} Kassendatum, Nummer oder Abschöpfungsbetrag.`:'',
     open?`Bei ${open} ${open===1?'Beutel ist':'Beuteln ist'} noch eine Differenz offen.`:''].filter(Boolean);
